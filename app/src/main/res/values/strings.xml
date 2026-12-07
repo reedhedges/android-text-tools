@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Calendar from text</string>
+    <string name="placeholder_body">Parser UI and share handling not implemented yet.</string>
+</resources>

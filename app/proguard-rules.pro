@@ -1,0 +1,1 @@
+# Application-specific ProGuard rules (empty scaffold).
