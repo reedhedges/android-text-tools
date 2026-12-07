@@ -4,63 +4,70 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Source text box (further left) -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M10,44h18v20h-18z"
-        android:strokeWidth="3.5"
-        android:strokeColor="#000000" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M14,50h8"
-        android:strokeWidth="2"
-        android:strokeColor="#000000"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M14,54h6"
-        android:strokeWidth="2"
-        android:strokeColor="#000000"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M14,58h4.5"
-        android:strokeWidth="2"
-        android:strokeColor="#000000"
-        android:strokeLineCap="round" />
+    <!-- Scale artwork toward center so the launcher glyph reads a bit smaller. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.82"
+        android:scaleY="0.82">
+        <!-- Source text box (further left) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M10,44h18v20h-18z"
+            android:strokeWidth="3.5"
+            android:strokeColor="#000000" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M14,50h8"
+            android:strokeWidth="2"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M14,54h6"
+            android:strokeWidth="2"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M14,58h4.5"
+            android:strokeWidth="2"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round" />
 
-    <!-- Calendar page (larger) -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M44,22h50v66h-50z"
-        android:strokeWidth="3.5"
-        android:strokeColor="#000000" />
-    <!-- Binding rings -->
-    <path
-        android:fillColor="#000000"
-        android:pathData="M56,14h8v12h-8z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M74,14h8v12h-8z" />
-    <!-- Month header -->
-    <path
-        android:fillColor="#000000"
-        android:pathData="M48,34h42v5h-42z" />
-    <!-- Day grid -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M48,48h42 M48,62h42 M48,76h42 M61,42v42 M74,42v42 M87,42v42"
-        android:strokeWidth="2"
-        android:strokeColor="#000000" />
+        <!-- Calendar page (larger) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M44,22h50v66h-50z"
+            android:strokeWidth="3.5"
+            android:strokeColor="#000000" />
+        <!-- Binding rings -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M56,14h8v12h-8z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M74,14h8v12h-8z" />
+        <!-- Month header -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M48,34h42v5h-42z" />
+        <!-- Day grid -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M48,48h42 M48,62h42 M48,76h42 M61,42v42 M74,42v42 M87,42v42"
+            android:strokeWidth="2"
+            android:strokeColor="#000000" />
 
-    <!-- Arrow from box into calendar (smaller head) -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M28,54 L48,54"
-        android:strokeWidth="3.5"
-        android:strokeColor="#000000"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M46,50 L55,54 L46,58 Z" />
+        <!-- Arrow from box into calendar (smaller head) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M28,54 L48,54"
+            android:strokeWidth="3.5"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M46,50 L55,54 L46,58 Z" />
+    </group>
 </vector>
