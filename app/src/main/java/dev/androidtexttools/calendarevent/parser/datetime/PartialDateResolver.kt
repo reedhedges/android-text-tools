@@ -11,10 +11,26 @@ import kotlinx.datetime.toLocalDateTime
 
 internal object PartialDateResolver {
     private val yearInTextPattern = Regex("""\b(19|20)\d{2}\b""")
-    private val ordinalDayPattern = Regex("""(?i)\bon the (\d{1,2})(?:st|nd|rd|th)?\b""")
     private val monthDayRangePattern = Regex(
         """(?i)\b([A-Za-z]{3,9})\s+(\d{1,2})\s*-\s*(\d{1,2})\b""",
     )
+    private val yearImmediatelyAfterRange = Regex("""^\s*,\s*((?:19|20)\d{2})\b""")
+
+    private data class RangeMatchSpan(val matchedText: String, val rangeStart: Int, val rangeEndExclusive: Int)
+
+    private fun spanForMonthDayRange(source: String, match: MatchResult): RangeMatchSpan {
+        var endExclusive = match.range.last + 1
+        val tail = source.substring(endExclusive)
+        yearImmediatelyAfterRange.find(tail)?.let { yearTrail ->
+            endExclusive += yearTrail.range.last + 1
+        }
+        val start = match.range.first
+        return RangeMatchSpan(
+            matchedText = source.substring(start, endExclusive),
+            rangeStart = start,
+            rangeEndExclusive = endExclusive,
+        )
+    }
 
     fun propagateYearFromSameLine(text: String, match: DateTimeMatch): DateTimeMatch {
         val year = yearInTextPattern.find(text)?.value?.toIntOrNull() ?: return match
@@ -54,9 +70,9 @@ internal object PartialDateResolver {
         options: ParseOptions,
         time: LocalDateTime?,
     ): LocalDateTime? {
-        val day = ordinalDayPattern.find(text)?.groupValues?.get(1)?.toIntOrNull() ?: return time
+        val day = OrdinalDayOfMonth.dayFromText(text) ?: return time
         val referenceDate = options.referenceInstant.toLocalDateTime(options.timeZone).date
-        val date = nextDayOfMonth(referenceDate, day)
+        val date = OrdinalDayOfMonth.nextOnOrAfter(referenceDate, day)
         val base = time ?: LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 0, 0)
         return LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, base.hour, base.minute, base.second, base.nanosecond)
     }
@@ -66,30 +82,60 @@ internal object PartialDateResolver {
         options: ParseOptions,
         parsed: DateTimeMatch?,
     ): DateTimeMatch? {
-        if (ordinalDayPattern.containsMatchIn(text)) {
-            val referenceDate = options.referenceInstant.toLocalDateTime(options.timeZone).date
-            val day = ordinalDayPattern.find(text)!!.groupValues[1].toInt()
-            val date = nextDayOfMonth(referenceDate, day)
-            val time = parsed?.start
-            val start = LocalDateTime(
-                date.year,
-                date.monthNumber,
-                date.dayOfMonth,
-                time?.hour ?: 0,
-                time?.minute ?: 0,
-                time?.second ?: 0,
-            )
-            return DateTimeMatch(
-                start = start,
-                end = parsed?.end,
-                allDay = false,
-                matchedText = ordinalDayPattern.find(text)!!.value,
-                rangeStart = ordinalDayPattern.find(text)!!.range.first,
-                rangeEndExclusive = ordinalDayPattern.find(text)!!.range.last + 1,
-                hasCalendarDate = true,
-            )
-        }
-        return parsed
+        val ordinal = ordinalDayOfMonthPattern.find(text) ?: return parsed
+        val day = ordinal.groupValues[1].toInt()
+        val referenceDate = options.referenceInstant.toLocalDateTime(options.timeZone).date
+        val date = OrdinalDayOfMonth.nextOnOrAfter(referenceDate, day)
+        val clock = ClockTimeInText.parse(text)
+        val time = parsed?.start
+        val start = LocalDateTime(
+            date.year,
+            date.monthNumber,
+            date.dayOfMonth,
+            clock?.hour ?: time?.hour ?: 0,
+            clock?.minute ?: time?.minute ?: 0,
+            time?.second ?: 0,
+        )
+        return DateTimeMatch(
+            start = start,
+            end = null,
+            allDay = false,
+            matchedText = ordinal.value,
+            rangeStart = ordinal.range.first,
+            rangeEndExclusive = ordinal.range.last + 1,
+            hasCalendarDate = true,
+        )
+    }
+
+    fun preferNamedWeekdayOverParsed(
+        text: String,
+        options: ParseOptions,
+        parsed: DateTimeMatch?,
+    ): DateTimeMatch? {
+        if (!NamedWeekday.appliesTo(text)) return parsed
+        val span = NamedWeekday.onWeekdayMatch(text) ?: return parsed
+        val weekday = NamedWeekday.weekdayInText(text) ?: return parsed
+        val referenceDate = options.referenceInstant.toLocalDateTime(options.timeZone).date
+        val date = NamedWeekday.nextOnOrAfter(referenceDate, weekday)
+        val clock = ClockTimeInText.parse(text)
+        val time = parsed?.start
+        val start = LocalDateTime(
+            date.year,
+            date.monthNumber,
+            date.dayOfMonth,
+            clock?.hour ?: time?.hour ?: 0,
+            clock?.minute ?: time?.minute ?: 0,
+            time?.second ?: 0,
+        )
+        return DateTimeMatch(
+            start = start,
+            end = null,
+            allDay = false,
+            matchedText = span.value,
+            rangeStart = span.range.first,
+            rangeEndExclusive = span.range.last + 1,
+            hasCalendarDate = true,
+        )
     }
 
     fun parseMonthDayRangeLine(line: String, options: ParseOptions): DateTimeMatch? {
@@ -106,21 +152,25 @@ internal object PartialDateResolver {
         }
         val start = LocalDateTime(year, month, startDay, 0, 0)
         val end = LocalDateTime(year, month, endDay, 23, 59, 59)
+        val span = spanForMonthDayRange(line, match)
         return DateTimeMatch(
             start = start,
             end = end,
             allDay = true,
-            matchedText = match.value,
-            rangeStart = match.range.first,
-            rangeEndExclusive = match.range.last + 1,
+            matchedText = span.matchedText,
+            rangeStart = span.rangeStart,
+            rangeEndExclusive = span.rangeEndExclusive,
             hasCalendarDate = true,
         )
     }
 
-  fun parseDecemberRangeWithYear(text: String, options: ParseOptions): DateTimeMatch? {
+    fun parseDecemberRangeWithYear(text: String, options: ParseOptions): DateTimeMatch? {
         val rangePattern = Regex("""(?i)\b([A-Za-z]{3,9})\s+(\d{1,2})\s*-\s*(\d{1,2})\b""")
         val match = rangePattern.find(text) ?: return null
-        val year = yearInTextPattern.find(text)?.value?.toIntOrNull() ?: return null
+        val span = spanForMonthDayRange(text, match)
+        val year = yearInTextPattern.find(span.matchedText)?.value?.toIntOrNull()
+            ?: yearInTextPattern.find(text)?.value?.toIntOrNull()
+            ?: return null
         val month = parseMonthName(match.groupValues[1]) ?: return null
         val startDay = match.groupValues[2].toIntOrNull() ?: return null
         val endDay = match.groupValues[3].toIntOrNull() ?: return null
@@ -130,9 +180,9 @@ internal object PartialDateResolver {
             start = start,
             end = end,
             allDay = true,
-            matchedText = match.value,
-            rangeStart = match.range.first,
-            rangeEndExclusive = match.range.last + 1,
+            matchedText = span.matchedText,
+            rangeStart = span.rangeStart,
+            rangeEndExclusive = span.rangeEndExclusive,
             hasCalendarDate = true,
         )
     }
@@ -178,16 +228,6 @@ internal object PartialDateResolver {
 
     private fun LocalDateTime.withYear(year: Int): LocalDateTime =
         LocalDateTime(year, monthNumber, dayOfMonth, hour, minute, second, nanosecond)
-
-    private fun nextDayOfMonth(reference: LocalDate, day: Int): LocalDate {
-        val clamped = day.coerceIn(1, 28)
-        var candidate = LocalDate(reference.year, reference.monthNumber, clamped)
-        if (candidate < reference) {
-            val nextMonth = reference.plus(1, DateTimeUnit.MONTH)
-            candidate = LocalDate(nextMonth.year, nextMonth.monthNumber, clamped)
-        }
-        return candidate
-    }
 
     private fun parseMonthName(token: String): Int? = when (token.lowercase().take(3)) {
         "jan" -> 1

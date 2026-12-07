@@ -6,7 +6,7 @@ internal data class MaskedText(
 )
 
 internal object SpanMasker {
-    private val urlPattern = Regex("""https?://\S+|<https?://[^>]+>""")
+    private val urlPattern = Regex("""https?://\S+""")
     private val phonePattern = Regex("""(?<!\d)(\d{3}[-.\s]?\d{3}[-.\s]?\d{4})(?!\d)""")
     private val bareUrlPattern = Regex("""\b(?:https?://|www\.)\S+""")
 

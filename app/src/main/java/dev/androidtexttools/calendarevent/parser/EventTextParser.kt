@@ -1,17 +1,31 @@
 package dev.androidtexttools.calendarevent.parser
 
+import dev.androidtexttools.calendarevent.parser.datetime.ClockTimeInText
 import dev.androidtexttools.calendarevent.parser.datetime.DateTimeMatch
-import dev.androidtexttools.calendarevent.parser.datetime.MultilingualDateTimeExtractor
+import dev.androidtexttools.calendarevent.parser.datetime.MultipleEventDatesDetector
+import dev.androidtexttools.calendarevent.parser.datetime.DateTimeExtractor
 import dev.androidtexttools.calendarevent.parser.datetime.toEpochMillis
 
 class EventTextParser(
     private val options: ParseOptions,
 ) {
-    private val dateTimeExtractor = MultilingualDateTimeExtractor(options)
+    private val dateTimeExtractor = DateTimeExtractor(options)
+
+    companion object {
+        const val MULTIPLE_DATES_REASON: String =
+            "Multiple event dates in text; cannot choose a single event (see TODO.md)"
+    }
 
     fun parse(raw: String, isHtml: Boolean = false): ParseOutcome {
         val normalized = HtmlInputNormalizer.normalize(raw, isHtml)
         val fullText = normalized.plainText
+        if (MultipleEventDatesDetector.isAmbiguous(fullText)) {
+            return buildNoCalendarDateOutcome(
+                normalized = normalized,
+                fullText = fullText,
+                reason = MULTIPLE_DATES_REASON,
+            )
+        }
         val labels = StructuredLabels.split(fullText)
         val masked = SpanMasker.maskForDatetime(labels.datetimeSegment)
 
@@ -51,8 +65,8 @@ class EventTextParser(
             allDay = allDay,
             hasResolvedCalendarDate = hasDate,
             warnings = buildList {
-                if (!hasDate && datetime != null) {
-                    add("Time found without a calendar date (RejectTimeWithoutCalendarDate)")
+                if (!hasDate && datetime != null && ClockTimeInText.parse(fullText) == null) {
+                    add("Time found without a calendar date and no assumable clock time")
                 }
                 if (!hasDate && datetime == null) {
                     add("No date or time recognized")
@@ -68,6 +82,33 @@ class EventTextParser(
                 reason = event.warnings.firstOrNull() ?: "No calendar date",
             )
         }
+    }
+
+    private fun buildNoCalendarDateOutcome(
+        normalized: NormalizedInput,
+        fullText: String,
+        reason: String,
+    ): ParseOutcome.NoCalendarDate {
+        val urls = (normalized.urls + UrlIdentifier.findAll(fullText)).distinct()
+        val event = ParsedEvent(
+            title = TitleResolver.resolve(
+                fullText = fullText,
+                explicitTitle = null,
+                labelTitle = null,
+                titleHint = normalized.titleHint,
+                datetimeMatchText = null,
+                location = null,
+            ),
+            description = fullText,
+            location = null,
+            urls = urls,
+            startEpochMillis = null,
+            endEpochMillis = null,
+            allDay = false,
+            hasResolvedCalendarDate = false,
+            warnings = listOf(reason),
+        )
+        return ParseOutcome.NoCalendarDate(event = event, reason = reason)
     }
 
     private fun DateTimeMatch?.toIntentTimes(

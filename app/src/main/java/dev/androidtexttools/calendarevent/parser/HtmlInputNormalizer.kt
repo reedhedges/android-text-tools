@@ -14,8 +14,9 @@ object HtmlInputNormalizer {
         """<a\s+[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
     )
+    /** Headings only — body `<b>` / link labels should not override plain-text title rules. */
     private val titleTagPattern = Regex(
-        """<h[1-3][^>]*>(.*?)</h[1-3]>|<(?:b|strong)[^>]*>(.*?)</(?:b|strong)>""",
+        """<h[1-3][^>]*>(.*?)</h[1-3]>""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
     )
 
@@ -29,21 +30,24 @@ object HtmlInputNormalizer {
             )
         }
         val urls = mutableListOf<String>()
+        val linkDisplays = mutableListOf<String>()
         var html = raw
         html = anchorTagPattern.replace(html) { match ->
-            val url = match.groupValues[1].trim()
+            val url = decodeBasicEntities(match.groupValues[1].trim())
             val inner = decodeBasicEntities(stripInnerTags(match.groupValues[2])).trim()
             urls.add(url)
-            if (inner.isEmpty()) {
-                "<$url>"
-            } else {
-                "$inner <$url>"
-            }
+            val display = if (inner.isEmpty()) url else "$inner $url"
+            val index = linkDisplays.size
+            linkDisplays.add(display)
+            "\uE000$index\uE000"
         }
         val titleHint = titleTagPattern.find(raw)?.let { m ->
-            (m.groupValues[1].ifEmpty { m.groupValues[2] }).let(::stripInnerTags).let(::decodeBasicEntities).trim()
+            m.groupValues[1].let(::stripInnerTags).let(::decodeBasicEntities).trim()
         }?.takeIf { it.isNotEmpty() }
-        val plain = htmlToPlain(html)
+        var plain = htmlToPlain(html)
+        linkDisplays.forEachIndexed { index, display ->
+            plain = plain.replace("\uE000$index\uE000", display)
+        }
         return NormalizedInput(
             plainText = TextPreparation.prepareForParsing(plain),
             urls = urls,
@@ -65,8 +69,15 @@ object HtmlInputNormalizer {
             stripTagsAndDecode(html)
         }
 
-    private fun stripTagsAndDecode(html: String): String =
-        decodeBasicEntities(html.replace(Regex("<[^>]+>"), " "))
+    private fun stripTagsAndDecode(html: String): String {
+        var s = html
+        s = s.replace(Regex("""(?i)<br\s*/?>"""), " ")
+        s = s.replace(Regex("""(?i)</(?:p|div|li|tr|h[1-6])>"""), " ")
+        s = decodeBasicEntities(
+            s.replace(Regex("""<(?!(?:https?://|www\.))[^>]*>""", RegexOption.IGNORE_CASE), " "),
+        )
+        return s
+    }
 
     private fun decodeBasicEntities(text: String): String =
         text

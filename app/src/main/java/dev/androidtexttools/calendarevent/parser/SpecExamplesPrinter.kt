@@ -39,8 +39,8 @@ object SpecExamplesPrinter {
             Tickets for these performances are very limited!
             """.trimIndent(),
         ),
-        SpecExample(
-            "Two performances + URL",
+            SpecExample(
+                "Two performances + URL (multiple dates — should not pick one)",
             """
             Performances:
              Thursday, March 18 @ 8 pm
@@ -69,7 +69,7 @@ object SpecExamplesPrinter {
     )
 
     fun render(
-        reference: Instant = Instant.parse("2026-11-22T15:00:00Z"),
+        reference: Instant = Instant.parse("2026-12-07T15:00:00Z"),
         zone: TimeZone = TimeZone.of("America/New_York"),
         locale: Locale = Locale.US,
         displayZoneId: ZoneId = ZoneId.of("America/New_York"),

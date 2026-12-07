@@ -7,18 +7,21 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
-internal class MultilingualDateTimeExtractor(
+internal class DateTimeExtractor(
     private val options: ParseOptions,
 ) {
     private val icuEngine = IcuDateTimeEngine(options)
     private val kwhenEngine = KWhenEngine(options)
 
     fun extract(text: String, datetimeFocus: String): DateTimeMatch? {
+        if (MultipleEventDatesDetector.isAmbiguous(text)) return null
+
         val focus = pickDatetimeSubstring(text, datetimeFocus)
         val maskedFocus = focus
 
         PartialDateResolver.parseDecemberRangeWithYear(text, options)?.let { return it }
         PartialDateResolver.parseMonthDayRangeLine(text, options)?.let { return it }
+        MonthDayTimeParser.parse(text, options)?.let { return finalize(it, text) }
 
         val performanceLine = pickPerformanceLine(text)
         val lineMatch = performanceLine?.let { line ->
@@ -77,24 +80,45 @@ internal class MultilingualDateTimeExtractor(
                 )
             }
         }
-        val withOrdinal = PartialDateResolver.preferOrdinalDayOverParsed(text, options, ordinalMerged ?: kwhen)
-        return withOrdinal?.let { finalize(it, text) }
+        return (ordinalMerged ?: kwhen)?.let { finalize(it, text) }
     }
 
     private fun finalize(match: DateTimeMatch, fullText: String): DateTimeMatch {
-        var resolved = PartialDateResolver.propagateYearFromSameLine(fullText, match)
+        var resolved = PartialDateResolver.preferOrdinalDayOverParsed(fullText, options, match) ?: match
+        resolved = PartialDateResolver.preferNamedWeekdayOverParsed(fullText, options, resolved) ?: resolved
+        resolved = PartialDateResolver.propagateYearFromSameLine(fullText, resolved)
         resolved = PartialDateResolver.inferMissingYear(fullText, resolved, options)
-        if (!resolved.hasCalendarDate && looksLikeTimeOnly(resolved)) {
-            return resolved.copy(hasCalendarDate = false)
+        if (!resolved.hasCalendarDate && looksLikeTimeOnly(fullText)) {
+            resolved = assumeTodayForTimeOnly(fullText, resolved)
         }
         return resolved
     }
 
-    private fun looksLikeTimeOnly(match: DateTimeMatch): Boolean {
-        val lower = match.matchedText.lowercase()
-        val hasDateWord = Regex("""\b(\d{1,2}/\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|\d{1,2}(?:st|nd|rd|th))\b""")
-            .containsMatchIn(lower)
-        return !hasDateWord
+    private fun assumeTodayForTimeOnly(fullText: String, match: DateTimeMatch): DateTimeMatch {
+        val clock = ClockTimeInText.parse(fullText)
+        val ref = options.referenceInstant.toLocalDateTime(options.timeZone)
+        val hour = clock?.hour ?: match.start.hour
+        val minute = clock?.minute ?: match.start.minute
+        if (clock == null && hour == 0 && minute == 0) {
+            return match.copy(hasCalendarDate = false)
+        }
+        val start = LocalDateTime(ref.year, ref.monthNumber, ref.dayOfMonth, hour, minute)
+        return applyEndDefaults(
+            match.copy(
+                start = start,
+                end = null,
+                hasCalendarDate = true,
+                allDay = false,
+            ),
+        )
+    }
+
+    private fun looksLikeTimeOnly(text: String): Boolean {
+        val lower = text.lowercase()
+        val hasDateWord = Regex(
+            """\b(\d{1,2}/\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|tonight|\d{1,2}(?:st|nd|rd|th))\b""",
+        ).containsMatchIn(lower)
+        return !hasDateWord && ClockTimeInText.parse(text) != null
     }
 
     private fun applyEndDefaults(match: DateTimeMatch): DateTimeMatch {
