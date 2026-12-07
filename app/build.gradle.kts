@@ -38,6 +38,7 @@ android {
         jvmToolchain(17)
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
+            freeCompilerArgs.add("-opt-in=kotlin.time.ExperimentalTime")
         }
     }
 
@@ -53,6 +54,47 @@ android {
                 "**/libdatastore_shared_counter.so",
             )
         }
+    }
+
+    testOptions {
+        unitTests.all {
+            it.systemProperty("ANDROID_BUILD_OUT", layout.buildDirectory.get().asFile.absolutePath)
+        }
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    testLogging {
+        showStandardStreams = true
+        events(
+            org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,
+            org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED,
+            org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED,
+            org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_OUT,
+            org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_ERROR,
+        )
+    }
+}
+
+val specExamplesTest = tasks.register<Test>("specExamplesTest") {
+    group = "application"
+    description = "Run Calendar_Event_From_Text.md parser demo (writes build/reports/spec-examples.txt)"
+    val template = tasks.named<Test>("testDebugUnitTest")
+    testClassesDirs = template.get().testClassesDirs
+    classpath = template.get().classpath
+    filter { includeTestsMatching("dev.androidtexttools.calendarevent.parser.SpecExamplesDemo") }
+}
+
+tasks.register("printSpecExamples") {
+    group = "application"
+    description = "Parse spec examples and print intent extras to the console"
+    dependsOn(specExamplesTest)
+    doLast {
+        val report = layout.buildDirectory.file("reports/spec-examples.txt").get().asFile
+        check(report.exists()) {
+            "Missing ${report.path}; SpecExamplesDemo did not write the report."
+        }
+        print(report.readText())
     }
 }
 
