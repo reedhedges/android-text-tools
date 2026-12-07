@@ -1,0 +1,85 @@
+
+Little tools to help do stuff on android: Calendar text parser.
+
+(Google calendar actually used to do this at one point but doesn't any longer?)
+
+Parse free form text to to create an event in Google Calendar. 
+The text might be plain text or HTML.
+Find likely date(s), time(s), description, locations, URLs.  
+If the text in HTML, just look for links. Strip out all other formatting. (But maybe bold or a heading tag indicates a title.)   For example, `<p><b><a href="http://foo.bar/baz">Link</a></b></p>` should just become `Link <http://foo.bar/baz>`
+Accept shared text (intent) from another app, or show a small UI when user opens this app and user can
+paste text from clipboard (show a standard text box and also display contents of clipboard with "Paste from clipboard" button.)   
+(If no date is found, display a warning with cancel/ok.)
+After parsing the text, send the event to Google Calendar app as a new event.  
+Load time for the app must be as fast as possible.
+User should be able to use any language, and any date and time format including US/European and 12/24 hour times.
+If the date is missing information (e.g. year, month, or a date but does have a weekday), find next most likely date.
+
+(Future ideas don't implement yet: Next step: fetch from URL and parse HTML web page.  Next step: find multiple events and let user browse through them, choose one to add to calendar, then continue browsing.)
+
+Example texts:
+
+```
+Tomorrow at 5pm in room 37
+```
+
+```
+Date: 12/20/2026 11:30 AM - Foo Deadline
+```
+
+```
+Super Important Event When: Sunday, December 6 at 9:00 AM Where: 65 Foobar St, Suite 9 (Third Floor), Boston MA.
+```
+
+```
+Wendy will give you a call on the 7th at 4pm
+```
+
+```
+quick check in on Friday around 3pm. Call Mary at 123-867-5309.
+```
+
+```
+Don't miss this event Sunday Nov. 29th 4-6pm at the VCC!
+```
+
+```
+Tree Lighting at Memorial Park at 5pm.
+```
+
+```
+’Berg New Works Tickets
+NOW ON SALE!
+
+March 18-21, 2027
+Tickets for these performances are very limited!
+```
+
+
+```
+ Performances:
+ Thursday, March 18 @ 8 pm
+ Saturday, March 20 @ 2 pm
+
+Reserve Tickets Here for Show Pairing 1: https://ci.ovationtix.com/34754/production/1297479
+```
+
+
+```
+<br>
+Your appointment with Christine at Keene Massage Therapy, Keene Office, on
+Monday, November 23 at 11:00 AM is now scheduled. I look forward to seeing
+you!&nbsp;<br>
+<br>
+You can visit <a href="http://someurlnowanonymized.com/foo&bar=baz?key=12345&something=somethingelse">this link</a> to view or modify your appointment.<div class="last"><br><div class="last">Cancellation (&amp; no show) policy: 50% fee charged i
+f less than 24 hr notice<br>
+<br>
+Thank you,<div class=""><br></div><div class="last"><br class="">
+Keene Massage Therapy<div class="last">&nbsp;keenemassagetherapy@gmail.com</div>
+```
+
+```
+PyData Global 2026 is coming December 9–10
+```
+
+
