@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Calendar from text</string>
+    <string name="main_title">Create Calendar Event from Text</string>
     <string name="paste_from_clipboard">Paste from clipboard</string>
-    <string name="create_event">Create event</string>
+    <string name="clear_text">Clear</string>
+    <string name="create_event">Create New Event</string>
     <string name="no_date_title">No date found</string>
     <string name="no_date_message">Could not find a calendar date in this text. Edit the text and try again.</string>
     <string name="no_date_message_with_reason">%1$s</string>

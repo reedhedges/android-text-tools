@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,10 +60,11 @@ fun MainScreen(
         )
     }
 
+    val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFE8E8E8))
+            .background(colorScheme.surfaceContainerHighest)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -74,6 +77,7 @@ fun MainScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // painterResource supports VectorDrawable / raster only — not layer-list or adaptive mipmaps.
+            // Keep a light plate behind the black glyph in both themes.
             Box(
                 modifier = Modifier
                     .size(64.dp)
@@ -87,10 +91,16 @@ fun MainScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            Text(
+                text = stringResource(R.string.main_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = colorScheme.onBackground,
+            )
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
+                color = colorScheme.surface,
+                tonalElevation = 2.dp,
                 shadowElevation = 4.dp,
             ) {
                 Column(
@@ -102,8 +112,8 @@ fun MainScreen(
                         value = state.inputText,
                         onValueChange = onInputChanged,
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 3,
-                        maxLines = 5,
+                        minLines = 8,
+                        maxLines = 14,
                         enabled = !state.isParsing,
                     )
                     if (state.isParsing) {
@@ -115,10 +125,18 @@ fun MainScreen(
                                 ?: onPasteFromClipboard("")
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.isParsing && hasClipboardText(context),
+                        enabled = true,
                     ) {
                         Text(stringResource(R.string.paste_from_clipboard))
                     }
+                    Button(
+                        onClick = { onInputChanged("") },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !state.isParsing && state.inputText.isNotEmpty(),
+                    ) {
+                        Text(stringResource(R.string.clear_text))
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     Button(
                         onClick = onCreateEvent,
                         modifier = Modifier.fillMaxWidth(),
@@ -166,9 +184,6 @@ private fun NoDateDialog(
         },
     )
 }
-
-private fun hasClipboardText(context: Context): Boolean =
-    !readClipboardText(context).isNullOrEmpty()
 
 private fun readClipboardText(context: Context): String? {
     val manager = context.getSystemService(ClipboardManager::class.java) ?: return null

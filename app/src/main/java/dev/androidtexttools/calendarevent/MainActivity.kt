@@ -8,7 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -31,9 +33,12 @@ class MainActivity : ComponentActivity() {
             viewModel.handleIncomingIntent(intent)
         }
         setContent {
-            val state = viewModel.uiState.collectAsStateWithLifecycle().value
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             CalendarEventFromTextTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                ) { innerPadding ->
                     MainScreen(
                         state = state,
                         onInputChanged = viewModel::onInputChanged,
