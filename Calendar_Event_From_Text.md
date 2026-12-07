@@ -4,18 +4,19 @@ Little tools to help do stuff on android: Calendar text parser.
 (Google calendar actually used to do this at one point but doesn't any longer?)
 
 Parse free form text to to create an event in Google Calendar. 
+Accept text as an intent handler from other apps.
 The text might be plain text or HTML.
 Find likely date(s), time(s), description, locations, URLs.  
 If the text in HTML, just look for links. Strip out all other formatting. (But maybe bold or a heading tag indicates a title.)   For example, `<p><b><a href="http://foo.bar/baz">Link</a></b></p>` should just become `Link <http://foo.bar/baz>`
-Accept shared text (intent) from another app, or show a small UI when user opens this app and user can
-paste text from clipboard (show a standard text box and also display contents of clipboard with "Paste from clipboard" button.)   
 (If no date is found, display a warning with cancel/ok.)
 After parsing the text, send the event to Google Calendar app as a new event.  
 Load time for the app must be as fast as possible.
 User should be able to use any language, and any date and time format including US/European and 12/24 hour times.
 If the date is missing information (e.g. year, month, or a date but does have a weekday), find next most likely date.
+If the user launches the app rather than activating it with an intent from another app, then show a text box the user can paste text into.
+If launched manually, then show a small UI, user can paste text from clipboard. Show a standard text box and also display contents of clipboard with "Paste from clipboard" button.
 
-(Future ideas don't implement yet: Next step: fetch from URL and parse HTML web page.  Next step: find multiple events and let user browse through them, choose one to add to calendar, then continue browsing.)
+(Future ideas don't implement yet: Next step: fetch from URL and parse HTML web page??  Next step: find multiple events and let user browse through them, choose one to add to calendar, then continue browsing.)
 
 Example texts:
 
