@@ -9,7 +9,7 @@
 - [ ] Choose final `applicationId` / package name (hard to change later)
 - [ ] Set production `versionCode` / `versionName` (currently `1` / `0.1.0`)
 - [ ] Prepare store graphics: high-res icon, feature graphic, phone (± tablet) screenshots
-- [ ] Finalize public app name, short/full descriptions, support email, category
+- [ ] Finalize public app name, short/full descriptions, category. Support email: dogsbody@fastmail.com
 
 ## Play Console / policy
 

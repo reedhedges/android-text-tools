@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
                     is MainEffect.OpenCalendar -> {
                         when (val result = CalendarEventIntentFactory.launchNewEvent(this@MainActivity, effect.event)) {
                             CalendarEventIntentFactory.LaunchResult.Started -> {
+                                viewModel.clearUserContent()
                                 if (effect.finishActivityOnSuccess) finish()
                             }
                             CalendarEventIntentFactory.LaunchResult.NoCalendarApp -> {

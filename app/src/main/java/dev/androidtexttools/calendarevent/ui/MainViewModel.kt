@@ -61,6 +61,20 @@ class MainViewModel : ViewModel() {
         parse(trigger = ParseTrigger.UserAction)
     }
 
+    /** Drops text the user typed, pasted, or shared once it has been handed to the calendar app. */
+    fun clearUserContent() {
+        _uiState.update {
+            it.copy(
+                inputText = "",
+                isHtmlInput = false,
+                showNoDateDialog = false,
+                lastNoDateReason = null,
+                lastOutcome = null,
+                entryFromShare = false,
+            )
+        }
+    }
+
     private fun parseOptions(): ParseOptions =
         ParseOptions(
             referenceInstant = Instant.fromEpochMilliseconds(System.currentTimeMillis()),
