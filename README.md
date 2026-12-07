@@ -9,7 +9,7 @@ Android utilities for working with shared text.
 
 Kotlin, Jetpack Compose (Material 3), Gradle Kotlin DSL, AGP 8.x, `minSdk` 26.
 
-Dependencies wired for the calendar tool (not all used yet): `core-ktx` (HtmlCompat), `kotlinx-datetime`, `kotlinx-coroutines-android`, `kwhen`, DataStore.
+Dependencies for the calendar tool: `core-ktx` (HtmlCompat), `kotlinx-datetime`, `kotlinx-coroutines-android`, `kwhen`.
 
 Open the repo root in Android Studio and sync Gradle, or:
 

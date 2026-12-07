@@ -51,7 +51,6 @@ android {
             // Prebuilt dependency .so files; llvm-strip often cannot strip them without a full NDK setup.
             keepDebugSymbols += setOf(
                 "**/libandroidx.graphics.path.so",
-                "**/libdatastore_shared_counter.so",
             )
         }
     }
@@ -105,7 +104,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.datastore.preferences)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
