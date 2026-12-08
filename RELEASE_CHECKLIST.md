@@ -2,7 +2,10 @@
 
 ## Release build / packaging
 
-- [ ] Create an upload keystore and wire `signingConfigs` for the release build
+- [x] Create an upload keystore and wire `signingConfigs` for the release build
+  - Keystore: `~/.android-keys/calendareventfromtext-upload.p12` (alias `calendareventfromtext-upload`)
+  - Credentials: `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` in `local.properties` (or the same names as environment variables)
+  - Keep a backup of the `.p12` and passwords outside this repo
 - [ ] Enroll in Play App Signing (upload key → Google holds the app signing key)
 - [ ] Build a signed AAB: `./gradlew :app:bundleRelease`
 - [ ] Smoke-test the release build (install via bundletool / internal testing); confirm R8/ProGuard does not break KWhen / kotlinx-datetime
