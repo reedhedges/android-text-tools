@@ -11,4 +11,8 @@
     <string name="no_date_ok">OK</string>
     <string name="no_date_cancel">Cancel</string>
     <string name="error_no_calendar_app">No calendar app found to create an event.</string>
+    <string name="send_feedback">Send feedback to dogsbody@fastmail.com</string>
+    <string name="feedback_email">dogsbody@fastmail.com</string>
+    <string name="feedback_email_subject">Feedback: Calendar from text</string>
+    <string name="error_no_email_app">No email app found to send feedback.</string>
 </resources>

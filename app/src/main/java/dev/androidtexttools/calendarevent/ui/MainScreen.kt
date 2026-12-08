@@ -1,8 +1,12 @@
 package dev.androidtexttools.calendarevent.ui
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import dev.androidtexttools.calendarevent.R
 
@@ -61,20 +66,24 @@ fun MainScreen(
     }
 
     val colorScheme = MaterialTheme.colorScheme
-    Box(
+    val feedbackEmail = stringResource(R.string.feedback_email)
+    val feedbackSubject = stringResource(R.string.feedback_email_subject)
+    val noEmailAppMessage = stringResource(R.string.error_no_email_app)
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(colorScheme.surfaceContainerHighest)
             .padding(24.dp),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier
+                .weight(1f)
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
         ) {
             // painterResource supports VectorDrawable / raster only — not layer-list or adaptive mipmaps.
             // Keep a light plate behind the black glyph in both themes.
@@ -147,6 +156,23 @@ fun MainScreen(
                 }
             }
         }
+        TextButton(
+            onClick = {
+                openFeedbackEmail(
+                    context = context,
+                    email = feedbackEmail,
+                    subject = feedbackSubject,
+                    missingAppMessage = noEmailAppMessage,
+                )
+            },
+        ) {
+            Text(
+                text = stringResource(R.string.send_feedback),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+            )
+        }
     }
 }
 
@@ -190,4 +216,22 @@ private fun readClipboardText(context: Context): String? {
     val clip: ClipData = manager.primaryClip ?: return null
     if (clip.itemCount == 0) return null
     return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+}
+
+private fun openFeedbackEmail(
+    context: Context,
+    email: String,
+    subject: String,
+    missingAppMessage: String,
+) {
+    val intent = Intent(Intent.ACTION_SENDTO).apply {
+        data = Uri.parse("mailto:$email")
+        putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, missingAppMessage, Toast.LENGTH_LONG).show()
+    }
 }
