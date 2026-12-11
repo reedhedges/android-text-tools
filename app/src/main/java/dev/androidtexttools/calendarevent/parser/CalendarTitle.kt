@@ -1,17 +1,38 @@
 package dev.androidtexttools.calendarevent.parser
 
+import dev.androidtexttools.calendarevent.parser.datetime.Meridiem
+
 /** Limits for [CalendarContract.Events.TITLE] pre-fill (Calendar apps may impose their own caps). */
 object CalendarTitle {
     const val MAX_LENGTH: Int = 80
 
+    private val weekdayName = """monday|tuesday|wednesday|thursday|friday|saturday|sunday"""
+    private val monthName =
+        """january|february|march|april|may|june|july|august|september|october|november|december"""
+
     private val trailingSchedulingClause = Regex(
-        """(?i),?\s*on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b.*$""",
+        """(?i),?\s*on\s+(?:$weekdayName)\b.*$""",
     )
     private val trailingTimePhrase = Regex(
-        """(?i)\s+(?:at|around)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b.*$""",
+        """(?i)\s+(?:at|around)\s+\d{1,2}(?::\d{2})?(?:\s*${Meridiem.PATTERN})?(?![a-zA-Z0-9]).*$""",
+    )
+    private val trailingMeridiem = Regex(
+        """(?i)\s+${Meridiem.PATTERN}(?![a-zA-Z0-9])\s*[.!]?$""",
+    )
+    private val trailingClockWithMeridiem = Regex(
+        """(?i)\s+\d{1,2}(?::\d{2})?\s*${Meridiem.PATTERN}(?![a-zA-Z0-9]).*$""",
+    )
+    private val trailingWeekdayDatePhrase = Regex(
+        """(?i)\s*-?\s*(?:$weekdayName)\s*,\s*(?:$monthName)\s+\d{1,2}(?:st|nd|rd|th)?\b.*$""",
+    )
+    private val trailingMonthDayPhrase = Regex(
+        """(?i)\s*-?\s*(?:$monthName)\s+\d{1,2}(?:st|nd|rd|th)?\b.*$""",
     )
     private val trailingWeekdayPhrase = Regex(
-        """(?i)\s+on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b.*$""",
+        """(?i)\s+on\s+(?:$weekdayName)\b.*$""",
+    )
+    private val trailingDateLeadIn = Regex(
+        """(?i)\s+(?:will\s+be\s+on|will\s+be|is\s+in\s+the|is\s+this|is\s+the|is\s+on|this|is)\s*$""",
     )
     /** Dangling scheduling prepositions only — not e.g. trailing "in" in "check in". */
     private val trailingConnectorWord = Regex(
@@ -25,9 +46,22 @@ object CalendarTitle {
         var t = title.trim().replace(Regex("""\s+"""), " ")
         t = t.replace(trailingSchedulingClause, "")
         t = t.replace(trailingTimePhrase, "")
+        t = t.replace(trailingClockWithMeridiem, "")
+        t = t.replace(trailingMeridiem, "")
+        t = t.replace(trailingWeekdayDatePhrase, "")
+        t = t.replace(trailingMonthDayPhrase, "")
         t = t.replace(trailingWeekdayPhrase, "")
+        t = t.replace(trailingDateLeadIn, "")
         repeat(4) {
-            val next = t.replace(trailingConnectorWord, "").trimEnd(',', '.', ';', '!', ' ', '-', '—', ':')
+            val next = t
+                .replace(trailingTimePhrase, "")
+                .replace(trailingClockWithMeridiem, "")
+                .replace(trailingMeridiem, "")
+                .replace(trailingWeekdayDatePhrase, "")
+                .replace(trailingMonthDayPhrase, "")
+                .replace(trailingDateLeadIn, "")
+                .replace(trailingConnectorWord, "")
+                .trimEnd(',', '.', ';', '!', ' ', '-', '—', ':')
             if (next == t) return@repeat
             t = next
         }

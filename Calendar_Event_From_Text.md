@@ -83,4 +83,68 @@ Keene Massage Therapy<div class="last">&nbsp;keenemassagetherapy@gmail.com</div>
 PyData Global 2026 is coming December 9–10
 ```
 
+```
+Coffee with Jon on Wednesday at 8:15am, Bluebird Cafe.
+```
+
+```
+The recital is May 3 at 2pm in the school auditorium.
+```
+
+```
+You're confirmed for a haircut on Tuesday, March 10 at 4:45 PM with Alex.
+```
+
+```
+Neighborhood meeting, April 7, 6:30–8:00pm, town library.
+```
+
+```
+Mom's appointment is the 14th at 10:30, with Dr. Shah.  Office is on Elm Street.
+```
+
+```
+Flight arrives Sunday at 9:40pm, Terminal C.
+```
+
+```
+Game night Friday at 7pm at our place!
+```
+
+```
+Keynote starts December 2 at 9:00 AM, Grand Hall.
+```
+
+```
+Meet at the East Pond trail at 9 on saturday
+```
+
+```
+Keynote starts Dec- ember 2 at 9:00 AM, Grand Hall.
+```
+
+```
+Coffee with Jon on Wednes   day at 8:15am, Bluebird Cafe.
+```
+
+```
+You're confirmed for a haircut on Tues-day, March 10 at 4:45 PM with Alex.
+```
+
+```
+Don't miss the picnic on Aug ust 15 at 1pm in the park.
+```
+
+```
+Conference opens Sep–tember 8 at 10:00 AM, Hall B.
+```
+
+```
+*** Meeting *** on Friday at 3pm in room <37>! ~~confirm~~
+```
+
+```
+Service - Thursday, December 24 at 5 p.m.
+```
+
 

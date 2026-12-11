@@ -66,6 +66,66 @@ object SpecExamplesPrinter {
             isHtml = true,
         ),
         SpecExample("Year elsewhere on line", "PyData Global 2026 is coming December 9–10"),
+        SpecExample(
+            "Weekday coffee + cafe",
+            "Coffee with Jon on Wednesday at 8:15am, Bluebird Cafe.",
+        ),
+        SpecExample(
+            "Month day recital",
+            "The recital is May 3 at 2pm in the school auditorium.",
+        ),
+        SpecExample(
+            "Haircut Tuesday March 10",
+            "You're confirmed for a haircut on Tuesday, March 10 at 4:45 PM with Alex.",
+        ),
+        SpecExample(
+            "Neighborhood meeting time range",
+            "Neighborhood meeting, April 7, 6:30–8:00pm, town library.",
+        ),
+        SpecExample(
+            "Ordinal appointment + doctor",
+            "Mom's appointment is the 14th at 10:30, with Dr. Shah.  Office is on Elm Street.",
+        ),
+        SpecExample(
+            "Flight arrives Sunday",
+            "Flight arrives Sunday at 9:40pm, Terminal C.",
+        ),
+        SpecExample(
+            "Game night Friday",
+            "Game night Friday at 7pm at our place.",
+        ),
+        SpecExample(
+            "Keynote December 2",
+            "Keynote starts December 2 at 9:00 AM, Grand Hall.",
+        ),
+        SpecExample(
+            "Hyphenated Dec- ember",
+            "Keynote starts Dec- ember 2 at 9:00 AM, Grand Hall.",
+        ),
+        SpecExample(
+            "Spaced Wednes day",
+            "Coffee with Jon on Wednes   day at 8:15am, Bluebird Cafe.",
+        ),
+        SpecExample(
+            "Hyphenated Tues-day",
+            "You're confirmed for a haircut on Tues-day, March 10 at 4:45 PM with Alex.",
+        ),
+        SpecExample(
+            "Spaced Aug ust",
+            "Don't miss the picnic on Aug ust 15 at 1pm in the park.",
+        ),
+        SpecExample(
+            "En-dash Sep–tember",
+            "Conference opens Sep–tember 8 at 10:00 AM, Hall B.",
+        ),
+        SpecExample(
+            "Stray markdown-ish punctuation",
+            "*** Meeting *** on Friday at 3pm in room <37>! ~~confirm~~",
+        ),
+        SpecExample(
+            "Service with dotted p.m.",
+            "Service - Thursday, December 24 at 5 p.m.",
+        ),
     )
 
     fun render(

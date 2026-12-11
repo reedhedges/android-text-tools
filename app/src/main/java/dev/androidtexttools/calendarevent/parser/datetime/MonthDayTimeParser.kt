@@ -14,7 +14,7 @@ internal object MonthDayTimeParser {
         """(?i)\b(?:(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+)?([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b""",
     )
     private val timeRangePattern = Regex(
-        """(?i)\b(\d{1,2})\s*-\s*(\d{1,2})\s*(am|pm)\b""",
+        """(?i)\b(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(${Meridiem.PATTERN})(?![a-zA-Z])""",
     )
 
     fun parse(text: String, options: ParseOptions): DateTimeMatch? {
@@ -26,17 +26,21 @@ internal object MonthDayTimeParser {
         val year = inferYear(referenceDate, month, day, weekdayHint)
         val date = LocalDate(year, month, day)
 
-        val (startHour, startMinute, endHour, endMinute) = parseTimes(text) ?: return null
+        val times = parseTimes(text) ?: return null
+        val (startHour, startMinute, endHour, endMinute) = times
 
         val start = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, startHour, startMinute)
         val end = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, endHour, endMinute)
+        val timeMatch = timeRangePattern.find(text) ?: ClockTimeInText.findMatch(text)
+        val spanStart = match.range.first
+        val spanEnd = maxOf(match.range.last + 1, timeMatch?.range?.last?.plus(1) ?: (match.range.last + 1))
         return DateTimeMatch(
             start = start,
             end = end,
             allDay = false,
-            matchedText = match.value,
-            rangeStart = match.range.first,
-            rangeEndExclusive = match.range.last + 1,
+            matchedText = text.substring(spanStart, spanEnd),
+            rangeStart = spanStart,
+            rangeEndExclusive = spanEnd,
             hasCalendarDate = true,
         )
     }
@@ -58,22 +62,24 @@ internal object MonthDayTimeParser {
 
     private fun parseTimes(text: String): Quadruple? {
         timeRangePattern.find(text)?.let { range ->
-            val start = to24Hour(range.groupValues[1].toInt(), range.groupValues[3])
-            val end = to24Hour(range.groupValues[2].toInt(), range.groupValues[3])
-            return Quadruple(start.first, start.second, end.first, end.second)
+            val startMinute = range.groupValues[2].toIntOrNull() ?: 0
+            val endMinute = range.groupValues[4].toIntOrNull() ?: 0
+            val startHour = to24Hour(range.groupValues[1].toInt(), range.groupValues[5])
+            val endHour = to24Hour(range.groupValues[3].toInt(), range.groupValues[5])
+            return Quadruple(startHour, startMinute, endHour, endMinute)
         }
         val clock = ClockTimeInText.parse(text) ?: return null
         val endHour = (clock.hour + 1).coerceAtMost(23)
         return Quadruple(clock.hour, clock.minute, endHour, clock.minute)
     }
 
-    private fun to24Hour(hour12: Int, amPm: String): Pair<Int, Int> {
+    private fun to24Hour(hour12: Int, amPm: String): Int {
         var hour = hour12
-        when (amPm.lowercase()) {
+        when (Meridiem.normalize(amPm)) {
             "am" -> if (hour == 12) hour = 0
             "pm" -> if (hour != 12) hour += 12
         }
-        return hour to 0
+        return hour
     }
 
     private fun safeDate(year: Int, month: Int, day: Int): LocalDate? =
