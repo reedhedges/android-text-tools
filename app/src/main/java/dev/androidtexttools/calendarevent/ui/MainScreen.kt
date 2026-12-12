@@ -4,8 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,6 +28,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +41,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import dev.androidtexttools.calendarevent.BuildConfig
 import dev.androidtexttools.calendarevent.R
 
 @Composable
@@ -65,10 +68,37 @@ fun MainScreen(
         )
     }
 
+    var showFeedbackIncludeTextDialog by remember { mutableStateOf(false) }
     val colorScheme = MaterialTheme.colorScheme
     val feedbackEmail = stringResource(R.string.feedback_email)
-    val feedbackSubject = stringResource(R.string.feedback_email_subject)
+    val feedbackSubject = stringResource(R.string.feedback_email_subject, BuildConfig.GIT_SHORT_COMMIT)
     val noEmailAppMessage = stringResource(R.string.error_no_email_app)
+
+    if (showFeedbackIncludeTextDialog) {
+        FeedbackIncludeTextDialog(
+            onInclude = {
+                showFeedbackIncludeTextDialog = false
+                openFeedbackEmail(
+                    context = context,
+                    email = feedbackEmail,
+                    subject = feedbackSubject,
+                    body = state.inputText,
+                    missingAppMessage = noEmailAppMessage,
+                )
+            },
+            onOmit = {
+                showFeedbackIncludeTextDialog = false
+                openFeedbackEmail(
+                    context = context,
+                    email = feedbackEmail,
+                    subject = feedbackSubject,
+                    body = null,
+                    missingAppMessage = noEmailAppMessage,
+                )
+            },
+            onDismiss = { showFeedbackIncludeTextDialog = false },
+        )
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -157,14 +187,7 @@ fun MainScreen(
             }
         }
         TextButton(
-            onClick = {
-                openFeedbackEmail(
-                    context = context,
-                    email = feedbackEmail,
-                    subject = feedbackSubject,
-                    missingAppMessage = noEmailAppMessage,
-                )
-            },
+            onClick = { showFeedbackIncludeTextDialog = true },
         ) {
             Text(
                 text = stringResource(R.string.send_feedback),
@@ -218,17 +241,37 @@ private fun readClipboardText(context: Context): String? {
     return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
 }
 
+@Composable
+private fun FeedbackIncludeTextDialog(
+    onInclude: () -> Unit,
+    onOmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.feedback_include_text_title)) },
+        text = { Text(stringResource(R.string.feedback_include_text_message)) },
+        confirmButton = {
+            TextButton(onClick = onInclude) {
+                Text(stringResource(R.string.feedback_include_text_yes))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onOmit) {
+                Text(stringResource(R.string.feedback_include_text_no))
+            }
+        },
+    )
+}
+
 private fun openFeedbackEmail(
     context: Context,
     email: String,
     subject: String,
+    body: String?,
     missingAppMessage: String,
 ) {
-    val intent = Intent(Intent.ACTION_SENDTO).apply {
-        data = Uri.parse("mailto:$email")
-        putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
-        putExtra(Intent.EXTRA_SUBJECT, subject)
-    }
+    val intent = FeedbackEmail.intent(email = email, subject = subject, body = body)
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {

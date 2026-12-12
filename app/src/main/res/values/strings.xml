@@ -13,6 +13,10 @@
     <string name="error_no_calendar_app">No calendar app found to create an event.</string>
     <string name="send_feedback">Send feedback to dogsbody@fastmail.com</string>
     <string name="feedback_email">dogsbody@fastmail.com</string>
-    <string name="feedback_email_subject">Feedback: Calendar from text</string>
+    <string name="feedback_email_subject">Feedback from Calendar Event From Text %1$s</string>
+    <string name="feedback_include_text_title">Send feedback</string>
+    <string name="feedback_include_text_message">May the text you provided be included with the email?</string>
+    <string name="feedback_include_text_yes">Yes</string>
+    <string name="feedback_include_text_no">No</string>
     <string name="error_no_email_app">No email app found to send feedback.</string>
 </resources>
