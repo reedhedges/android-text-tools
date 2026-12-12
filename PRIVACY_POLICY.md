@@ -1,22 +1,32 @@
-# Privacy And Data Policy
+# Privacy Policy
 
-**'Calendar From Text' Utility**
+**Calendar from text**
 Dogsbody Software
-Effective date: December 7, 2026
+Effective date: December 12, 2026
 Contact: dogsbody@fastmail.com
 
-This application does not collect any data. This application does not share any data with any third parties.
-This application does not store any data. This application does not sell data or use advertising or tracking,
-have any accounts, and does not connect to the internet.
+"Calendar from text" uses text you type, paste, or share into the app. That
+text may contain personal details. The clipboard is read only when you tap
+"Paste from clipboard". The text is processed in memory on your device to
+prepare a calendar event. It is kept until you clear it, the app hands it to
+a calendar app, or the app process ends. It is not written to storage. This
+app does not connect to the internet.
 
-Data may be sent to or manually entered into the application. This data may be sent to the default calendar application.
-Data manually entered into the application may be temporarily stored until manually cleared, the application exits,
-or sent to the calendar application.  Data is not stored after the application exits.
+Tapping "Create new event" parses and sends event data to a calendar app on
+your device. If you share text directly to "Calendar from text", then event
+data is automatically parsed and sent to a calendar app on your device. This
+data includes but is not limited to a title, your text as the description,
+location, start, end, all-day, and time zone. You may then save or discard the
+event in that app.
 
-The only information the app handles is text you choose to give it:
-- Data you type into the app.
-- Data you paste from the clipboard.
-- Data you share into the app from another app.
+"Send feedback..." opens your email app with a message addressed to
+dogsbody@fastmail.com. Each time, you may opt-in to include your original text.
+If you send the message, Dogsbody Software receives it via our email service,
+and this message includes your email address and a short build id in the
+subject, your original text if you opt-in, as well as any information you
+choose to send. Feedback is kept only as long as needed to respond, and is
+deleted if you ask at the contact address above.
 
-If this policy changes, the updated version will be published with a new effective date.
+There is no account. The app does not sell data, show ads, or use tracking or
+analytics. A change to this policy is published with a new effective date.
 

@@ -20,7 +20,7 @@ pandoc "$src" \
   --from=gfm \
   --to=html5 \
   --standalone \
-  --metadata title="Privacy And Data Policy" \
+  --metadata title="Privacy Policy" \
   --output="$out"
 
 echo "Wrote $out"
