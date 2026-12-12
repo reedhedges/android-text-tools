@@ -9,6 +9,11 @@ data class ParsedEvent(
     val endEpochMillis: Long?,
     val allDay: Boolean,
     val hasResolvedCalendarDate: Boolean,
+    /**
+     * IANA time zone for the event (from a parsed abbreviation, or the user's zone).
+     * Used for [android.provider.CalendarContract.Events.EVENT_TIMEZONE].
+     */
+    val eventTimeZoneId: String? = null,
     val warnings: List<String> = emptyList(),
 )
 

@@ -1,7 +1,9 @@
 package dev.androidtexttools.calendarevent.parser.datetime
 
+import dev.androidtexttools.calendarevent.CalendarEventDebugLog
 import dev.androidtexttools.calendarevent.parser.ParseOptions
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -18,31 +20,48 @@ internal class DateTimeExtractor(
 
         val focus = pickDatetimeSubstring(text, datetimeFocus)
         val maskedFocus = focus
+        if (focus != datetimeFocus) {
+            CalendarEventDebugLog.d("datetime: focus substring=\"$focus\"")
+        }
 
-        PartialDateResolver.parseDecemberRangeWithYear(text, options)?.let { return it }
-        PartialDateResolver.parseMonthDayRangeLine(text, options)?.let { return it }
-        MonthDayTimeParser.parse(text, options)?.let { return finalize(it, text) }
+        PartialDateResolver.parseDecemberRangeWithYear(text, options)?.let {
+            return finalize(it, text, source = "month-day-range-with-year")
+        }
+        PartialDateResolver.parseMonthDayRangeLine(text, options)?.let {
+            return finalize(it, text, source = "month-day-range")
+        }
+
+        // Prefer a tight calendar date plus separate clock tokens over parsers that
+        // join date→time across intervening title/prose.
+        mergeTightDateAndClocks(text)?.let {
+            return finalize(it, text, source = "date-plus-separate-clocks")
+        }
+
+        MonthDayTimeParser.parse(text, options)?.let {
+            return finalize(it, text, source = "month-day-time")
+        }
 
         val performanceLine = pickPerformanceLine(text)
         val lineMatch = performanceLine?.let { line ->
+            CalendarEventDebugLog.d("datetime: performance line=\"$line\"")
             kwhenEngine.findFirst(line)?.let { applyEndDefaults(it) }
         }
         if (lineMatch != null) {
-            return finalize(lineMatch, text)
+            return finalize(lineMatch, text, source = "kwhen-performance-line")
         }
 
         val kwhen = kwhenEngine.findFirst(maskedFocus)?.let { applyEndDefaults(it) }
         if (kwhen != null && kwhen.hasCalendarDate) {
-            return finalize(kwhen, text)
+            return finalize(kwhen, text, source = "kwhen")
         }
 
         val icu = icuEngine.findFirst(maskedFocus)?.let { applyEndDefaults(it) }
         if (icu != null) {
-            return finalize(icu, text)
+            return finalize(icu, text, source = "icu")
         }
 
         if (kwhen != null) {
-            return finalize(kwhen, text)
+            return finalize(kwhen, text, source = "kwhen-time-only")
         }
 
         val ordinalMerged = PartialDateResolver.inferFromOrdinalDay(
@@ -50,48 +69,352 @@ internal class DateTimeExtractor(
             options = options,
             time = null,
         )?.let { dayOnly ->
-            val timeOnly = kwhenEngine.findFirst(maskedFocus)
-            if (timeOnly != null && !timeOnly.hasCalendarDate) {
-                DateTimeMatch(
-                    start = LocalDateTime(
+            val clocks = ClockTimeInText.findAll(maskedFocus)
+            if (clocks.isNotEmpty()) {
+                val startClock = clocks[0]
+                val endClock = clocks.getOrNull(1)
+                val start = LocalDateTime(
+                    dayOnly.year,
+                    dayOnly.monthNumber,
+                    dayOnly.dayOfMonth,
+                    startClock.time.hour,
+                    startClock.time.minute,
+                )
+                val end = endClock?.let {
+                    LocalDateTime(
                         dayOnly.year,
                         dayOnly.monthNumber,
                         dayOnly.dayOfMonth,
-                        timeOnly.start.hour,
-                        timeOnly.start.minute,
-                        timeOnly.start.second,
-                    ),
-                    end = timeOnly.end,
+                        it.time.hour,
+                        it.time.minute,
+                    )
+                }
+                val ordinal = ordinalDayOfMonthPattern.find(maskedFocus)
+                DateTimeMatch(
+                    start = start,
+                    end = end,
                     allDay = false,
-                    matchedText = maskedFocus,
-                    rangeStart = 0,
-                    rangeEndExclusive = maskedFocus.length,
+                    matchedText = ordinal?.value ?: maskedFocus,
+                    rangeStart = ordinal?.range?.first ?: 0,
+                    rangeEndExclusive = ordinal?.range?.last?.plus(1) ?: maskedFocus.length,
                     hasCalendarDate = true,
+                    stripFragments = buildList {
+                        ordinal?.value?.let { add(it) }
+                        clocks.forEach { add(it.matchedText) }
+                    },
                 )
             } else {
+                val ordinal = ordinalDayOfMonthPattern.find(maskedFocus)
                 DateTimeMatch(
                     start = dayOnly,
                     end = null,
                     allDay = false,
-                    matchedText = maskedFocus,
-                    rangeStart = 0,
-                    rangeEndExclusive = maskedFocus.length,
+                    matchedText = ordinal?.value ?: maskedFocus,
+                    rangeStart = ordinal?.range?.first ?: 0,
+                    rangeEndExclusive = ordinal?.range?.last?.plus(1) ?: maskedFocus.length,
                     hasCalendarDate = true,
+                    stripFragments = listOfNotNull(ordinal?.value),
                 )
             }
         }
-        return (ordinalMerged ?: kwhen)?.let { finalize(it, text) }
+        return (ordinalMerged ?: kwhen)?.let {
+            finalize(it, text, source = if (ordinalMerged != null) "ordinal-day" else "kwhen-fallback")
+        }
     }
 
-    private fun finalize(match: DateTimeMatch, fullText: String): DateTimeMatch {
-        var resolved = PartialDateResolver.preferOrdinalDayOverParsed(fullText, options, match) ?: match
-        resolved = PartialDateResolver.preferNamedWeekdayOverParsed(fullText, options, resolved) ?: resolved
+    /**
+     * Builds a match from a tight date token plus separate start/end clocks when present.
+     * Intervening prose is never included in [DateTimeMatch.matchedText] or strip fragments.
+     */
+    private fun mergeTightDateAndClocks(text: String): DateTimeMatch? {
+        val referenceYear = options.referenceInstant.toLocalDateTime(options.timeZone).date.year
+        val dateSpan = CalendarDateInText.find(text, referenceYear) ?: return null
+        var date = dateSpan.date
+        if (!dateSpan.hasYear) {
+            val ref = options.referenceInstant.toLocalDateTime(options.timeZone).date
+            if (date < ref) {
+                date = LocalDate(date.year + 1, date.monthNumber, date.dayOfMonth)
+            }
+        }
+
+        val range = ClockTimeInText.findRange(text)
+        val clocks = ClockTimeInText.findAll(text)
+        if (range == null && clocks.isEmpty()) {
+            // Date only — all-day candidate; leave to other engines if they add times.
+            return DateTimeMatch(
+                start = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 0, 0),
+                end = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 23, 59, 59),
+                allDay = true,
+                matchedText = dateSpan.matchedText,
+                rangeStart = dateSpan.range.first,
+                rangeEndExclusive = dateSpan.range.last + 1,
+                hasCalendarDate = true,
+                stripFragments = listOf(dateSpan.matchedText),
+            )
+        }
+
+        val (startClock, endClock, rangeMatch) = if (range != null) {
+            Triple(range.first, range.second, range.third)
+        } else {
+            val start = clocks[0]
+            val end = clocks.getOrNull(1)
+            Triple(start.time, end?.time, null as MatchResult?)
+        }
+
+        // If clocks sit next to the date with only punctuation/space between, a contiguous
+        // span is fine; if prose sits between, keep fragments separate for title stripping.
+        val firstClockStart = rangeMatch?.range?.first
+            ?: clocks.first().range.first
+        val gap = if (firstClockStart > dateSpan.range.last + 1) {
+            text.substring(dateSpan.range.last + 1, firstClockStart)
+        } else {
+            ""
+        }
+        val proseBetween = gap.replace(Regex("""[\s,;:!.?\-]+"""), "").isNotEmpty()
+
+        val start = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, startClock.hour, startClock.minute)
+        val end = if (endClock != null) {
+            LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, endClock.hour, endClock.minute)
+        } else {
+            null
+        }
+
+        val zoneAbbr = rangeMatch?.groupValues?.getOrNull(6)?.takeIf { it.isNotBlank() }?.uppercase()
+            ?: clocks.firstOrNull()?.timeZoneAbbreviation
+            ?: clocks.getOrNull(1)?.timeZoneAbbreviation
+        val zoneId = zoneAbbr?.let { TimeZoneInText.zoneIdFor(it) }
+
+        val stripFragments = buildList {
+            add(dateSpan.matchedText)
+            if (rangeMatch != null) {
+                add(rangeMatch.value.trim())
+            } else {
+                clocks.forEach { add(it.matchedText) }
+            }
+            zoneAbbr?.let { add(it) }
+        }
+
+        val matchedText: String
+        val rangeStart: Int
+        val rangeEndExclusive: Int
+        if (proseBetween) {
+            matchedText = dateSpan.matchedText
+            rangeStart = dateSpan.range.first
+            rangeEndExclusive = dateSpan.range.last + 1
+            CalendarEventDebugLog.d(
+                "datetime: date and clocks separated by prose; " +
+                    "date=\"${dateSpan.matchedText}\" clocks=${stripFragments.drop(1)}",
+            )
+        } else {
+            val endExclusive = rangeMatch?.range?.last?.plus(1)
+                ?: clocks.last().range.last + 1
+            rangeStart = dateSpan.range.first
+            rangeEndExclusive = endExclusive.coerceAtMost(text.length)
+            matchedText = text.substring(rangeStart, rangeEndExclusive)
+        }
+
+        return DateTimeMatch(
+            start = start,
+            end = end,
+            allDay = false,
+            matchedText = matchedText,
+            rangeStart = rangeStart,
+            rangeEndExclusive = rangeEndExclusive,
+            hasCalendarDate = true,
+            timeZoneId = zoneId,
+            timeZoneAbbreviation = zoneAbbr,
+            stripFragments = stripFragments,
+        )
+    }
+
+    private fun finalize(match: DateTimeMatch, fullText: String, source: String): DateTimeMatch {
+        CalendarEventDebugLog.d(
+            "datetime: source=$source matchedText=\"${match.matchedText}\" " +
+                "start=${match.start} end=${match.end} hasCalendarDate=${match.hasCalendarDate} " +
+                "stripFragments=${match.stripFragments}",
+        )
+        var resolved = match
+        val afterOrdinal = PartialDateResolver.preferOrdinalDayOverParsed(fullText, options, resolved) ?: resolved
+        if (afterOrdinal != resolved) {
+            CalendarEventDebugLog.d(
+                "datetime: prefer ordinal day → \"${afterOrdinal.matchedText}\" start=${afterOrdinal.start}",
+            )
+        }
+        resolved = afterOrdinal
+        val afterWeekday = PartialDateResolver.preferNamedWeekdayOverParsed(fullText, options, resolved) ?: resolved
+        if (afterWeekday != resolved) {
+            CalendarEventDebugLog.d(
+                "datetime: prefer named weekday → \"${afterWeekday.matchedText}\" start=${afterWeekday.start}",
+            )
+        }
+        resolved = afterWeekday
+        val beforeYear = resolved
         resolved = PartialDateResolver.propagateYearFromSameLine(fullText, resolved)
+        if (resolved.start.year != beforeYear.start.year) {
+            CalendarEventDebugLog.d("datetime: propagated year from text → ${resolved.start.year}")
+        }
+        val beforeInfer = resolved
         resolved = PartialDateResolver.inferMissingYear(fullText, resolved, options)
+        if (resolved.start.year != beforeInfer.start.year || resolved.hasCalendarDate != beforeInfer.hasCalendarDate) {
+            CalendarEventDebugLog.d(
+                "datetime: inferred year/date → start=${resolved.start} hasCalendarDate=${resolved.hasCalendarDate}",
+            )
+        }
         if (!resolved.hasCalendarDate && looksLikeTimeOnly(fullText)) {
+            CalendarEventDebugLog.d("datetime: time-only text; assuming today's date")
             resolved = assumeTodayForTimeOnly(fullText, resolved)
         }
-        return resolved
+        // Re-apply separate clocks onto the resolved calendar date when prose separates them,
+        // so greedy NLP spans never remain as title-strip text.
+        resolved = retainSeparateClockFragments(resolved, fullText)
+        val withZone = attachTimeZone(resolved, fullText)
+        if (withZone.timeZoneId != null && resolved.timeZoneId == null) {
+            CalendarEventDebugLog.d(
+                "datetime: attached timezone ${withZone.timeZoneAbbreviation} (${withZone.timeZoneId})",
+            )
+        } else if (withZone.timeZoneId != null) {
+            CalendarEventDebugLog.d(
+                "datetime: timezone ${withZone.timeZoneAbbreviation} (${withZone.timeZoneId})",
+            )
+        }
+        return withZone
+    }
+
+    /**
+     * If the match span includes non-datetime prose between a date and clocks, shrink it and
+     * record discrete strip fragments instead.
+     */
+    private fun retainSeparateClockFragments(match: DateTimeMatch, fullText: String): DateTimeMatch {
+        if (!match.hasCalendarDate) return match
+        if (match.stripFragments.isNotEmpty()) return match
+        val referenceYear = options.referenceInstant.toLocalDateTime(options.timeZone).date.year
+        val dateSpan = CalendarDateInText.find(fullText, referenceYear) ?: return match
+        val clocks = ClockTimeInText.findAll(fullText)
+        val range = ClockTimeInText.findRange(fullText)
+        if (clocks.isEmpty() && range == null) return match
+
+        val firstClockStart = range?.third?.range?.first ?: clocks.first().range.first
+        if (firstClockStart <= dateSpan.range.last + 1) return match
+        val gap = fullText.substring(dateSpan.range.last + 1, firstClockStart)
+        if (gap.replace(Regex("""[\s,;:!.?\-]+"""), "").isEmpty()) return match
+
+        val startClock = range?.first ?: clocks[0].time
+        val endClock = range?.second ?: clocks.getOrNull(1)?.time
+        var date = dateSpan.date
+        if (!dateSpan.hasYear) {
+            val ref = options.referenceInstant.toLocalDateTime(options.timeZone).date
+            date = LocalDate(match.start.year, date.monthNumber, date.dayOfMonth)
+            if (LocalDate(date.year, date.monthNumber, date.dayOfMonth) < ref && match.start.year >= ref.year) {
+                date = LocalDate(match.start.year, date.monthNumber, date.dayOfMonth)
+            }
+        } else {
+            date = dateSpan.date
+        }
+        // Prefer the already-resolved year when the tight span lacked one.
+        if (!dateSpan.hasYear) {
+            date = LocalDate(match.start.year, date.monthNumber, date.dayOfMonth)
+        }
+
+        val start = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, startClock.hour, startClock.minute)
+        val end = endClock?.let {
+            LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, it.hour, it.minute)
+        } ?: match.end?.let {
+            LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, it.hour, it.minute, it.second)
+        }
+
+        val fragments = buildList {
+            add(dateSpan.matchedText)
+            if (range != null) {
+                add(range.third.value.trim())
+            } else {
+                clocks.forEach { add(it.matchedText) }
+            }
+        }
+        CalendarEventDebugLog.d(
+            "datetime: tightened greedy span → date=\"${dateSpan.matchedText}\" fragments=$fragments",
+        )
+        return match.copy(
+            start = start,
+            end = end,
+            allDay = false,
+            matchedText = dateSpan.matchedText,
+            rangeStart = dateSpan.range.first,
+            rangeEndExclusive = dateSpan.range.last + 1,
+            stripFragments = fragments,
+        )
+    }
+
+    private fun attachTimeZone(match: DateTimeMatch, fullText: String): DateTimeMatch {
+        if (match.timeZoneId != null) {
+            return extendMatchThroughZone(match, fullText)
+        }
+        val clock = ClockTimeInText.findMatch(fullText)
+        val fromClock = clock?.let { ClockTimeInText.timeZoneAbbreviation(it) }
+            ?.let { abbr ->
+                TimeZoneInText.zoneIdFor(abbr)?.let { zoneId ->
+                    match.copy(
+                        timeZoneId = zoneId,
+                        timeZoneAbbreviation = abbr,
+                    )
+                }
+            }
+        if (fromClock != null) {
+            return extendMatchThroughZone(fromClock, fullText)
+        }
+        val found = TimeZoneInText.findForDateTimeMatch(
+            text = fullText,
+            rangeStart = match.rangeStart,
+            rangeEndExclusive = match.rangeEndExclusive,
+        ) ?: return match
+        return extendMatchThroughZone(
+            match.copy(
+                timeZoneId = found.zoneId,
+                timeZoneAbbreviation = found.abbreviation,
+            ),
+            fullText,
+            zoneEndExclusive = found.range.last + 1,
+        )
+    }
+
+    private fun extendMatchThroughZone(
+        match: DateTimeMatch,
+        fullText: String,
+        zoneEndExclusive: Int? = null,
+    ): DateTimeMatch {
+        // Only extend a contiguous match when clocks are adjacent; never bridge prose.
+        if (match.stripFragments.size > 1) {
+            val abbr = match.timeZoneAbbreviation ?: return match
+            val fragments = match.stripFragments.toMutableList()
+            if (fragments.none { it.equals(abbr, ignoreCase = true) }) {
+                fragments += abbr
+            }
+            return match.copy(stripFragments = fragments)
+        }
+        val end = zoneEndExclusive
+            ?: TimeZoneInText.findAfter(fullText, match.rangeEndExclusive)?.range?.last?.plus(1)
+            ?: match.rangeEndExclusive
+        if (end <= match.rangeEndExclusive) return match
+        val start = match.rangeStart.coerceIn(0, fullText.length)
+        val safeEnd = end.coerceIn(start, fullText.length)
+        val between = fullText.substring(match.rangeEndExclusive, safeEnd)
+        // If extending would skip letters (prose), keep zone only as a strip fragment.
+        if (between.any { it.isLetter() } && TimeZoneInText.findAfter(fullText, match.rangeEndExclusive) == null) {
+            return match
+        }
+        val zoneOnly = TimeZoneInText.findAfter(fullText, match.rangeEndExclusive)
+        if (zoneOnly != null && zoneOnly.range.first > match.rangeEndExclusive) {
+            val gap = fullText.substring(match.rangeEndExclusive, zoneOnly.range.first)
+            if (gap.any { it.isLetter() }) {
+                val abbr = match.timeZoneAbbreviation ?: zoneOnly.abbreviation
+                return match.copy(
+                    stripFragments = (match.fragmentsForTitleStrip() + abbr).distinct(),
+                )
+            }
+        }
+        return match.copy(
+            matchedText = fullText.substring(start, safeEnd),
+            rangeEndExclusive = safeEnd,
+        )
     }
 
     private fun assumeTodayForTimeOnly(fullText: String, match: DateTimeMatch): DateTimeMatch {
@@ -103,12 +426,17 @@ internal class DateTimeExtractor(
             return match.copy(hasCalendarDate = false)
         }
         val start = LocalDateTime(ref.year, ref.monthNumber, ref.dayOfMonth, hour, minute)
+        val clockMatch = ClockTimeInText.findMatch(fullText)
         return applyEndDefaults(
             match.copy(
                 start = start,
                 end = null,
                 hasCalendarDate = true,
                 allDay = false,
+                matchedText = clockMatch?.value?.trim() ?: match.matchedText,
+                rangeStart = clockMatch?.range?.first ?: match.rangeStart,
+                rangeEndExclusive = clockMatch?.range?.last?.plus(1) ?: match.rangeEndExclusive,
+                stripFragments = listOfNotNull(clockMatch?.value?.trim()),
             ),
         )
     }

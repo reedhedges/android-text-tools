@@ -533,4 +533,170 @@ class EventTextParserTest {
             CalendarTitle.polish("Meeting at 9 a.m"),
         )
     }
+
+    @Test
+    fun fromTimeRangeStripsBothClocksAndFromFromTitle() {
+        val event = parseReady("Choir rehearsal Jan. 12 from 5-6 p.m.")
+        val start = startInNewYork(event)
+        val end = java.time.Instant.ofEpochMilli(event.endEpochMillis!!)
+            .atZone(java.time.ZoneId.of("America/New_York"))
+        assertEquals(2027, start.year)
+        assertEquals(1, start.monthValue)
+        assertEquals(12, start.dayOfMonth)
+        assertEquals(17, start.hour)
+        assertEquals(0, start.minute)
+        assertEquals(18, end.hour)
+        assertEquals(0, end.minute)
+        assertEquals("Choir rehearsal", event.title)
+        assertFalse(event.title.contains("from", ignoreCase = true))
+        assertFalse(event.title.contains("5"))
+        assertFalse(event.title.contains("6"))
+        assertFalse(event.title.contains("p.m", ignoreCase = true))
+    }
+
+    @Test
+    fun polishRemovesFromTimeRange() {
+        assertEquals(
+            "Choir rehearsal",
+            CalendarTitle.polish("Choir rehearsal Jan. 12 from 5-6 p.m."),
+        )
+        assertEquals(
+            "Event",
+            CalendarTitle.polish("Event from 4-6pm"),
+        )
+    }
+
+    @Test
+    fun titleDropsForBeforeWeekdayAndTime() {
+        val event = parseReady("Team sync for Friday at 3pm")
+        assertEquals("Team sync", event.title)
+        assertFalse(event.title.contains("for", ignoreCase = true))
+        assertFalse(event.title.contains("Friday", ignoreCase = true))
+        val start = startInNewYork(event)
+        assertEquals(11, start.dayOfMonth) // Fri after Mon Dec 7 2026
+        assertEquals(15, start.hour)
+    }
+
+    @Test
+    fun titleDropsOnBeforeMonthDayAndTime() {
+        val event = parseReady("Board meeting on March 3 at 10 a.m.")
+        assertEquals("Board meeting", event.title)
+        assertFalse(event.title.contains(" on ", ignoreCase = true))
+        assertFalse(event.title.contains("March", ignoreCase = true))
+        val start = startInNewYork(event)
+        assertEquals(2027, start.year)
+        assertEquals(3, start.monthValue)
+        assertEquals(3, start.dayOfMonth)
+        assertEquals(10, start.hour)
+    }
+
+    @Test
+    fun polishRemovesOnOrForBeforeDate() {
+        assertEquals("Team sync", CalendarTitle.polish("Team sync for Friday at 3pm"))
+        assertEquals("Board meeting", CalendarTitle.polish("Board meeting on March 3 at 10 a.m."))
+        assertEquals(
+            "You're confirmed for a haircut",
+            CalendarTitle.polish("You're confirmed for a haircut on Tuesday, March 10 at 4:45 PM"),
+        )
+    }
+
+    @Test
+    fun titleStripsUrlsButDescriptionKeepsThem() {
+        val event = parseReady(
+            "Choir rehearsal Jan. 12 from 5-6 p.m.\nhttps://example.com/choir",
+        )
+        assertEquals("Choir rehearsal", event.title)
+        assertFalse(event.title.contains("http", ignoreCase = true))
+        assertFalse(event.title.contains("example.com", ignoreCase = true))
+        assertTrue(event.description.contains("https://example.com/choir"))
+        assertTrue(event.urls.any { it.contains("example.com") })
+    }
+
+    @Test
+    fun polishStripsInlineUrls() {
+        assertEquals(
+            "Meeting notes",
+            CalendarTitle.polish("Meeting notes https://docs.example.com/x www.example.org/y"),
+        )
+    }
+
+    @Test
+    fun parsesTimeZoneAbbreviationAndSetsEventTimeZone() {
+        val event = parseReady("Team call on Friday at 3pm CST")
+        assertEquals("America/Chicago", event.eventTimeZoneId)
+        assertEquals("Team call", event.title)
+        assertFalse(event.title.contains("CST", ignoreCase = true))
+        val startChicago = java.time.Instant.ofEpochMilli(event.startEpochMillis!!)
+            .atZone(java.time.ZoneId.of("America/Chicago"))
+        assertEquals(15, startChicago.hour)
+        assertEquals(11, startChicago.dayOfMonth)
+        assertTrue(event.description.contains("differs from your time zone"))
+        assertTrue(event.description.contains("America/Chicago"))
+        assertTrue(event.description.contains("America/New_York"))
+        val mapped = CalendarEventIntentMapper.fromParsed(event, ParseOutcome.Ready(event))
+        assertEquals(
+            "America/Chicago",
+            mapped.extras[android.provider.CalendarContract.Events.EVENT_TIMEZONE],
+        )
+    }
+
+    @Test
+    fun sameTimeZoneAsUserOmitsDescriptionNote() {
+        val event = parseReady("Team call on Friday at 3pm EST")
+        assertEquals("America/New_York", event.eventTimeZoneId)
+        assertEquals("Team call", event.title)
+        assertFalse(event.title.contains("EST", ignoreCase = true))
+        assertFalse(event.description.contains("differs from your time zone"))
+        val start = startInNewYork(event)
+        assertEquals(15, start.hour)
+    }
+
+    @Test
+    fun stripsKnownTimeZoneAbbreviationsFromTitle() {
+        assertEquals("Town hall", CalendarTitle.polish("Town hall at 5pm PDT"))
+        assertEquals("Town hall", CalendarTitle.polish("Town hall 5 p.m. CDT"))
+        assertEquals("Town hall", CalendarTitle.polish("Town hall EST"))
+        assertEquals("Coffee at Mt. Pleasant", CalendarTitle.polish("Coffee at Mt. Pleasant"))
+    }
+
+    @Test
+    fun pacificTimeConvertsWhenUserIsEastern() {
+        val event = parseReady("Launch on March 10 at 1pm PT")
+        assertEquals("America/Los_Angeles", event.eventTimeZoneId)
+        val startPacific = java.time.Instant.ofEpochMilli(event.startEpochMillis!!)
+            .atZone(java.time.ZoneId.of("America/Los_Angeles"))
+        assertEquals(13, startPacific.hour)
+        assertTrue(event.description.contains("Original:"))
+        assertTrue(event.description.contains("in your time zone:"))
+        assertFalse(event.title.contains("PT"))
+    }
+
+    @Test
+    fun christmasOrnamentCraftSeparatesDateClocksAndTitle() {
+        val text = """
+            Saturday, December 12, 2026!
+
+            Christmas Ornament Craft with Amy Stodola, 10:00 AM
+            11:00 AM
+            """.trimIndent()
+        val event = parseReady(text)
+        assertEquals(
+            "Christmas Ornament Craft with Amy Stodola",
+            event.title,
+        )
+        assertFalse(event.allDay)
+        val start = startInNewYork(event)
+        val end = endInNewYork(event)
+        assertEquals(2026, start.year)
+        assertEquals(12, start.monthValue)
+        assertEquals(12, start.dayOfMonth)
+        assertEquals(10, start.hour)
+        assertEquals(0, start.minute)
+        assertEquals(11, end.hour)
+        assertEquals(0, end.minute)
+        assertFalse(event.title.contains("December", ignoreCase = true))
+        assertFalse(event.title.contains("Saturday", ignoreCase = true))
+        assertFalse(event.title.contains("10:00", ignoreCase = true))
+        assertFalse(event.title.contains("11:00", ignoreCase = true))
+    }
 }

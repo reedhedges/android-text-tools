@@ -6,4 +6,8 @@ internal object UrlIdentifier {
     fun findAll(text: String): List<String> {
         return urlPattern.findAll(text).map { it.value.trimEnd('.', ',', ';') }.distinct().toList()
     }
+
+    /** Removes http(s) and www URLs from text (for titles; description keeps them). */
+    fun stripAll(text: String): String =
+        urlPattern.replace(text, " ").replace(Regex("""\s+"""), " ").trim()
 }

@@ -53,6 +53,9 @@ object CalendarEventIntentMapper {
             extras[CalendarContract.EXTRA_EVENT_BEGIN_TIME] = event.startEpochMillis
             extras[CalendarContract.EXTRA_EVENT_END_TIME] = event.endEpochMillis
             extras[CalendarContract.EXTRA_EVENT_ALL_DAY] = event.allDay
+            event.eventTimeZoneId?.let { zoneId ->
+                extras[CalendarContract.Events.EVENT_TIMEZONE] = zoneId
+            }
         }
         if (outcome is ParseOutcome.NoCalendarDate) {
             extras["(parser)"] = outcome.reason

@@ -51,6 +51,7 @@ class MainViewModel : ViewModel() {
             it.copy(
                 inputText = payload.text,
                 isHtmlInput = payload.isHtml,
+                shareSubject = payload.subject,
                 entryFromShare = true,
             )
         }
@@ -67,6 +68,7 @@ class MainViewModel : ViewModel() {
             it.copy(
                 inputText = "",
                 isHtmlInput = false,
+                shareSubject = null,
                 showNoDateDialog = false,
                 lastNoDateReason = null,
                 lastOutcome = null,
@@ -91,24 +93,27 @@ class MainViewModel : ViewModel() {
             val outcome = withContext(Dispatchers.Default) {
                 EventTextParser(parseOptions()).parse(text, isHtml = isHtml)
             }
+            val subject = _uiState.value.shareSubject
             when (outcome) {
                 is ParseOutcome.Ready -> {
+                    val event = ShareIntentHandler.withSubjectInDescription(outcome.event, subject)
                     _uiState.update {
-                        it.copy(isParsing = false, lastOutcome = outcome)
+                        it.copy(isParsing = false, lastOutcome = ParseOutcome.Ready(event))
                     }
                     _effects.emit(
                         MainEffect.OpenCalendar(
-                            event = outcome.event,
+                            event = event,
                             finishActivityOnSuccess = trigger == ParseTrigger.ShareAuto,
                         ),
                     )
                 }
 
                 is ParseOutcome.NoCalendarDate -> {
+                    val event = ShareIntentHandler.withSubjectInDescription(outcome.event, subject)
                     _uiState.update {
                         it.copy(
                             isParsing = false,
-                            lastOutcome = outcome,
+                            lastOutcome = ParseOutcome.NoCalendarDate(event, outcome.reason),
                             lastNoDateReason = outcome.reason,
                             showNoDateDialog = true,
                         )
@@ -125,6 +130,8 @@ class MainViewModel : ViewModel() {
 data class MainUiState(
     val inputText: String = "",
     val isHtmlInput: Boolean = false,
+    /** From share EXTRA_SUBJECT; appended to calendar description, not used for parsing. */
+    val shareSubject: String? = null,
     val isParsing: Boolean = false,
     val showNoDateDialog: Boolean = false,
     val lastNoDateReason: String? = null,

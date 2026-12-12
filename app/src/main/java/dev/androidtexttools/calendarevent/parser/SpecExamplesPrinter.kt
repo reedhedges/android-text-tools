@@ -126,6 +126,18 @@ object SpecExamplesPrinter {
             "Service with dotted p.m.",
             "Service - Thursday, December 24 at 5 p.m.",
         ),
+        SpecExample(
+            "Jan. 12 from 5-6 p.m.",
+            "Choir rehearsal Jan. 12 from 5-6 p.m.",
+        ),
+        SpecExample(
+            "for Friday at 3pm",
+            "Team sync for Friday at 3pm",
+        ),
+        SpecExample(
+            "on March 3 at 10 a.m.",
+            "Board meeting on March 3 at 10 a.m.",
+        ),
     )
 
     fun render(

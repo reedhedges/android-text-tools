@@ -14,7 +14,7 @@ internal object MonthDayTimeParser {
         """(?i)\b(?:(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+)?([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b""",
     )
     private val timeRangePattern = Regex(
-        """(?i)\b(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(${Meridiem.PATTERN})(?![a-zA-Z])""",
+        """(?i)\b(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(${Meridiem.PATTERN})(?![a-zA-Z0-9])(?:\s+(${TimeZoneInText.ABBREVIATION_PATTERN})(?![a-zA-Z0-9]))?""",
     )
 
     fun parse(text: String, options: ParseOptions): DateTimeMatch? {
@@ -33,16 +33,49 @@ internal object MonthDayTimeParser {
         val end = LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, endHour, endMinute)
         val timeMatch = timeRangePattern.find(text) ?: ClockTimeInText.findMatch(text)
         val spanStart = match.range.first
-        val spanEnd = maxOf(match.range.last + 1, timeMatch?.range?.last?.plus(1) ?: (match.range.last + 1))
-        return DateTimeMatch(
-            start = start,
-            end = end,
-            allDay = false,
-            matchedText = text.substring(spanStart, spanEnd),
-            rangeStart = spanStart,
-            rangeEndExclusive = spanEnd,
-            hasCalendarDate = true,
-        )
+        val timeEnd = timeMatch?.range?.last?.plus(1) ?: (match.range.last + 1)
+        val dateEnd = match.range.last + 1
+        val zoneAbbr = timeMatch?.let { tm ->
+            tm.groupValues.getOrNull(6)?.takeIf { it.isNotBlank() }?.uppercase()
+                ?: ClockTimeInText.timeZoneAbbreviation(tm)
+        }
+        val zoneId = zoneAbbr?.let { TimeZoneInText.zoneIdFor(it) }
+        val timeStart = timeMatch?.range?.first ?: dateEnd
+        val gap = if (timeStart > dateEnd) text.substring(dateEnd, timeStart) else ""
+        val proseBetween = gap.replace(Regex("""[\s,;:!.?\-]+"""), "").isNotEmpty()
+        val stripFragments = buildList {
+            add(match.value)
+            timeMatch?.value?.trim()?.let { add(it) }
+            zoneAbbr?.let { add(it) }
+        }
+        return if (proseBetween) {
+            DateTimeMatch(
+                start = start,
+                end = end,
+                allDay = false,
+                matchedText = match.value,
+                rangeStart = spanStart,
+                rangeEndExclusive = dateEnd,
+                hasCalendarDate = true,
+                timeZoneId = zoneId,
+                timeZoneAbbreviation = zoneAbbr,
+                stripFragments = stripFragments,
+            )
+        } else {
+            val spanEnd = maxOf(dateEnd, timeEnd)
+            DateTimeMatch(
+                start = start,
+                end = end,
+                allDay = false,
+                matchedText = text.substring(spanStart, spanEnd),
+                rangeStart = spanStart,
+                rangeEndExclusive = spanEnd,
+                hasCalendarDate = true,
+                timeZoneId = zoneId,
+                timeZoneAbbreviation = zoneAbbr,
+                stripFragments = stripFragments,
+            )
+        }
     }
 
     private fun inferYear(

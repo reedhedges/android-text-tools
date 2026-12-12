@@ -147,4 +147,16 @@ Conference opens Sep–tember 8 at 10:00 AM, Hall B.
 Service - Thursday, December 24 at 5 p.m.
 ```
 
+```
+Choir rehearsal Jan. 12 from 5-6 p.m.
+```
+
+```
+Team sync for Friday at 3pm
+```
+
+```
+Board meeting on March 3 at 10 a.m.
+```
+
 
