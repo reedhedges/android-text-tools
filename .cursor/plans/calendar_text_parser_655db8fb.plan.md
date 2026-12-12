@@ -25,7 +25,7 @@ todos:
     status: pending
   - id: tests
     content: JVM tests from Calendar_Event_From_Text.md examples + HTML fixture; fixed reference clock
-    status: in_progress
+    status: completed
 isProject: false
 ---
 
