@@ -7,7 +7,6 @@ import dev.androidtexttools.calendarevent.BuildConfig
 import dev.androidtexttools.calendarevent.R
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,50 +33,68 @@ class FeedbackEmailTest {
     }
 
     @Test
-    fun intentOmitsBodyWhenUserDeclines() {
+    fun intentOmitsAppTextWhenUserDeclines() {
+        val prompt = context.getString(R.string.feedback_email_body_prompt)
+        val expectedBody = FeedbackEmail.formatFeedbackBody(prompt, appText = null)
         val intent = FeedbackEmail.intent(
             email = "dogsbody@fastmail.com",
             subject = "Feedback from Calendar Event From Text abc1234",
-            body = null,
+            feedbackPrompt = prompt,
+            appText = null,
         )
         assertEquals(Intent.ACTION_SENDTO, intent.action)
         assertEquals(
             "Feedback from Calendar Event From Text abc1234",
             intent.getStringExtra(Intent.EXTRA_SUBJECT),
         )
-        assertNull(intent.getStringExtra(Intent.EXTRA_TEXT))
+        assertEquals(expectedBody, intent.getStringExtra(Intent.EXTRA_TEXT))
         val mailTo = MailTo.parse(requireNotNull(intent.data).toString())
         assertEquals("dogsbody@fastmail.com", mailTo.to)
         assertEquals("Feedback from Calendar Event From Text abc1234", mailTo.subject)
-        assertNull(mailTo.body)
-        assertFalse(requireNotNull(intent.data).toString().contains("body="))
+        assertEquals(expectedBody, mailTo.body)
     }
 
     @Test
-    fun formatIncludedTextAddsMarkersAroundTextBoxContents() {
+    fun formatIncludedAppTextAddsMarkersAroundTextBoxContents() {
         val text = "Lunch on Friday at noon\nBring notes"
         assertEquals(
-            """
-
-
-Text Sent to App Follows
+            """Text Sent to App Follows
 --------------------
 Lunch on Friday at noon
 Bring notes
 --------------------
 End Text""",
-            FeedbackEmail.formatIncludedText(text),
+            FeedbackEmail.formatIncludedAppText(text),
+        )
+    }
+
+    @Test
+    fun formatFeedbackBodyStartsWithPrompt() {
+        val prompt = "Please describe your feedback here:"
+        val text = "event text"
+        assertEquals(
+            """Please describe your feedback here:
+
+
+Text Sent to App Follows
+--------------------
+event text
+--------------------
+End Text""",
+            FeedbackEmail.formatFeedbackBody(prompt, text),
         )
     }
 
     @Test
     fun intentUsesTextBoxContentsAsBodyWhenUserAgrees() {
+        val prompt = context.getString(R.string.feedback_email_body_prompt)
         val text = "Lunch on Friday at noon\nBring notes"
-        val expectedBody = FeedbackEmail.formatIncludedText(text)
+        val expectedBody = FeedbackEmail.formatFeedbackBody(prompt, text)
         val intent = FeedbackEmail.intent(
             email = "dogsbody@fastmail.com",
             subject = "Feedback from Calendar Event From Text abc1234",
-            body = text,
+            feedbackPrompt = prompt,
+            appText = text,
         )
         assertEquals(expectedBody, intent.getStringExtra(Intent.EXTRA_TEXT))
         val mailTo = MailTo.parse(requireNotNull(intent.data).toString())

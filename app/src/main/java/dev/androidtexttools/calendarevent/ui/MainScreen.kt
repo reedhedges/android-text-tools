@@ -28,16 +28,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -69,35 +74,64 @@ fun MainScreen(
     }
 
     var showFeedbackIncludeTextDialog by remember { mutableStateOf(false) }
+    var awaitingFeedbackReturn by remember { mutableStateOf(false) }
+    var showFeedbackThankYouDialog by remember { mutableStateOf(false) }
+    val awaitingFeedbackReturnRef = rememberUpdatedState(awaitingFeedbackReturn)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && awaitingFeedbackReturnRef.value) {
+                awaitingFeedbackReturn = false
+                showFeedbackThankYouDialog = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val colorScheme = MaterialTheme.colorScheme
     val feedbackEmail = stringResource(R.string.feedback_email)
     val feedbackSubject = stringResource(R.string.feedback_email_subject, BuildConfig.GIT_SHORT_COMMIT)
+    val feedbackBodyPrompt = stringResource(R.string.feedback_email_body_prompt)
     val noEmailAppMessage = stringResource(R.string.error_no_email_app)
 
     if (showFeedbackIncludeTextDialog) {
         FeedbackIncludeTextDialog(
             onInclude = {
                 showFeedbackIncludeTextDialog = false
-                openFeedbackEmail(
-                    context = context,
-                    email = feedbackEmail,
-                    subject = feedbackSubject,
-                    body = state.inputText,
-                    missingAppMessage = noEmailAppMessage,
-                )
+                if (
+                    openFeedbackEmail(
+                        context = context,
+                        email = feedbackEmail,
+                        subject = feedbackSubject,
+                        feedbackPrompt = feedbackBodyPrompt,
+                        appText = state.inputText,
+                        missingAppMessage = noEmailAppMessage,
+                    )
+                ) {
+                    awaitingFeedbackReturn = true
+                }
             },
             onOmit = {
                 showFeedbackIncludeTextDialog = false
-                openFeedbackEmail(
-                    context = context,
-                    email = feedbackEmail,
-                    subject = feedbackSubject,
-                    body = null,
-                    missingAppMessage = noEmailAppMessage,
-                )
+                if (
+                    openFeedbackEmail(
+                        context = context,
+                        email = feedbackEmail,
+                        subject = feedbackSubject,
+                        feedbackPrompt = feedbackBodyPrompt,
+                        appText = null,
+                        missingAppMessage = noEmailAppMessage,
+                    )
+                ) {
+                    awaitingFeedbackReturn = true
+                }
             },
             onDismiss = { showFeedbackIncludeTextDialog = false },
         )
+    }
+
+    if (showFeedbackThankYouDialog) {
+        FeedbackThankYouDialog(onDismiss = { showFeedbackThankYouDialog = false })
     }
     Column(
         modifier = modifier
@@ -242,6 +276,20 @@ private fun readClipboardText(context: Context): String? {
 }
 
 @Composable
+private fun FeedbackThankYouDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.feedback_thank_you_title)) },
+        text = { Text(stringResource(R.string.feedback_thank_you_message)) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.no_date_ok))
+            }
+        },
+    )
+}
+
+@Composable
 private fun FeedbackIncludeTextDialog(
     onInclude: () -> Unit,
     onOmit: () -> Unit,
@@ -268,13 +316,21 @@ private fun openFeedbackEmail(
     context: Context,
     email: String,
     subject: String,
-    body: String?,
+    feedbackPrompt: String,
+    appText: String?,
     missingAppMessage: String,
-) {
-    val intent = FeedbackEmail.intent(email = email, subject = subject, body = body)
-    try {
+): Boolean {
+    val intent = FeedbackEmail.intent(
+        email = email,
+        subject = subject,
+        feedbackPrompt = feedbackPrompt,
+        appText = appText,
+    )
+    return try {
         context.startActivity(intent)
+        true
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, missingAppMessage, Toast.LENGTH_LONG).show()
+        false
     }
 }
